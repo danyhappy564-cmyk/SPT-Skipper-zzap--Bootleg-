@@ -28,18 +28,6 @@ namespace Terkoiz.Skipper
         private const string SyncAction = "SkipperSync";
 
         /// <summary>
-        /// The event body. A public field named exactly as the server reads it: SPT
-        /// matches item-event actions case-sensitively, and this is the shape EFT's own
-        /// operations take, so the game's serialiser writes it unchanged.
-        /// </summary>
-        private sealed class SyncOperation
-        {
-            public string Action = SyncAction;
-
-            public override string ToString() => Action;
-        }
-
-        /// <summary>
         /// Asks the game to collect whatever the server has been holding for it. Safe
         /// to call when nothing changed - an empty set of changes applies as nothing.
         /// </summary>
@@ -54,7 +42,12 @@ namespace Terkoiz.Skipper
                     return;
                 }
 
-                session.SendOperationRightNow(new SyncOperation(), new Callback(OnSynced));
+                // The game's own serialiser writes this, and it cannot see the fields of a mod's C# class.
+                // A game dictionary comes out as the same {"Action":"SkipperSync"} body.
+                var operation = new Il2CppSystem.Collections.Generic.Dictionary<string, string>();
+                operation["Action"] = SyncAction;
+
+                session.SendOperationRightNow(operation, (Callback)(Action<IResult>)OnSynced);
             }
             catch (Exception error)
             {

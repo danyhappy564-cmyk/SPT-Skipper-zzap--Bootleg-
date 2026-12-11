@@ -1,168 +1,17 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Target framework and game references live in Spt50/Spt50.Client.props; the server project packages both halves -->
+  <Import Project="../../Spt50/Spt50.Client.props" />
+
   <PropertyGroup>
-    <TargetFramework>netstandard2.1</TargetFramework>
-    <OutputType>Library</OutputType>
-    <RootNamespace>Terkoiz.Skipper</RootNamespace>
     <AssemblyName>terkoiz-skipper</AssemblyName>
-    <LangVersion>latest</LangVersion>
-    <Nullable>disable</Nullable>
-
-    <!-- Output -->
-    <OutputPath>bin\$(Configuration)\</OutputPath>
-    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-
-    <!-- Build Settings -->
-    <Deterministic>true</Deterministic>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <RootNamespace>Terkoiz.Skipper</RootNamespace>
+    <Product>Terkoiz.Skipper</Product>
+    <Version>2.0.0</Version>
   </PropertyGroup>
 
-  <!-- Directories -->
-  <PropertyGroup>
-    <TarkovDir Condition=" '$(TarkovDir)' == '' ">E:\SPT 4.1\</TarkovDir>
-    <TarkovPluginsSPTDir>$(TarkovDir)BepInEx\plugins\spt\</TarkovPluginsSPTDir>
-    <TarkovManagedDir>$(TarkovDir)EscapeFromTarkov_Data\Managed\</TarkovManagedDir>
-    <TarkovBepInExCoreDir>$(TarkovDir)BepInEx\core\</TarkovBepInExCoreDir>
-  </PropertyGroup>
-
-  <!-- References -->
   <ItemGroup>
-    <Reference Include="0Harmony">
-      <HintPath>$(TarkovBepInExCoreDir)0Harmony.dll</HintPath>
-    </Reference>
-    <Reference Include="Spt.Common">
-      <HintPath>$(TarkovPluginsSPTDir)spt-common.dll</HintPath>
-    </Reference>
-    <Reference Include="Spt.Reflection">
-      <HintPath>$(TarkovPluginsSPTDir)spt-reflection.dll</HintPath>
-    </Reference>
-    <Reference Include="Assembly-CSharp">
-      <HintPath>$(TarkovManagedDir)Assembly-CSharp.dll</HintPath>
-    </Reference>
-    <Reference Include="BepInEx">
-      <HintPath>$(TarkovBepInExCoreDir)BepInEx.dll</HintPath>
-    </Reference>
-    <Reference Include="Comfort">
-      <HintPath>$(TarkovManagedDir)Comfort.dll</HintPath>
-    </Reference>
-    <Reference Include="Comfort.Unity">
-      <HintPath>$(TarkovManagedDir)Comfort.Unity.dll</HintPath>
-    </Reference>
-    <Reference Include="Newtonsoft.Json">
-      <HintPath>$(TarkovManagedDir)Newtonsoft.Json.dll</HintPath>
-    </Reference>
-    <Reference Include="Sirenix.Serialization">
-      <HintPath>$(TarkovManagedDir)Sirenix.Serialization.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine">
-      <HintPath>$(TarkovManagedDir)UnityEngine.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine.CoreModule">
-      <HintPath>$(TarkovManagedDir)UnityEngine.CoreModule.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine.IMGUIModule">
-      <HintPath>$(TarkovManagedDir)UnityEngine.IMGUIModule.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine.PhysicsModule">
-      <HintPath>$(TarkovManagedDir)UnityEngine.PhysicsModule.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine.TextRenderingModule">
-      <HintPath>$(TarkovManagedDir)UnityEngine.TextRenderingModule.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine.UI">
-      <HintPath>$(TarkovManagedDir)UnityEngine.UI.dll</HintPath>
-    </Reference>
-    <Reference Include="UnityEngine.InputLegacyModule">
-      <HintPath>$(TarkovManagedDir)UnityEngine.InputLegacyModule.dll</HintPath>
-    </Reference>
-    <Reference Include="DOTween">
-      <HintPath>$(TarkovManagedDir)DOTween.dll</HintPath>
-    </Reference>
-    <Reference Include="DOTween.Modules">
-      <HintPath>$(TarkovManagedDir)DOTween.Modules.dll</HintPath>
-    </Reference>
-    <Reference Include="DissonanceVoip">
-      <HintPath>$(TarkovManagedDir)DissonanceVoip.dll</HintPath>
-    </Reference>
-    <Reference Include="CommonExtensions">
-      <HintPath>$(TarkovManagedDir)CommonExtensions.dll</HintPath>
-    </Reference>
-    <Reference Include="Unity.TextMeshPro">
-      <HintPath>$(TarkovManagedDir)Unity.TextMeshPro.dll</HintPath>
-    </Reference>
-    <Reference Include="Unity.Postprocessing.Runtime">
-      <HintPath>$(TarkovManagedDir)Unity.Postprocessing.Runtime.dll</HintPath>
-    </Reference>
+    <Compile Include="../../Spt50/*.cs" LinkBase="Spt50" />
   </ItemGroup>
-
-  <!--
-    Builds the server half first without linking against it. The two halves share no
-    code - they only agree on a route name and a JSON shape - so referencing the
-    assembly would be wrong; this exists purely for build order, so the release zip
-    below always has a server DLL to put in it.
-
-    SkipGetTargetFrameworkProperties is what makes that legal. The server targets
-    net10.0 and this plugin targets netstandard2.1, and MSBuild's compatibility check
-    runs on the REFERENCE ITSELF, before it ever looks at ReferenceOutputAssembly:
-
-        error : Project 'Terkoiz.Skipper.Server.csproj' targets 'net10.0'. It cannot be
-        referenced by a project that targets '.NETStandard,Version=v2.1'.
-
-    Skipping the target-framework negotiation is the documented way to express
-    "build this first, I am not linking against it" across incompatible frameworks.
-    UndefineProperties keeps this project's TargetFramework from leaking across and
-    making the server build for netstandard2.1.
-  -->
-  <ItemGroup>
-    <ProjectReference Include="..\Terkoiz.Skipper.Server\Terkoiz.Skipper.Server.csproj"
-                      ReferenceOutputAssembly="false"
-                      SkipGetTargetFrameworkProperties="true"
-                      UndefineProperties="TargetFramework"
-                      Private="false" />
-  </ItemGroup>
-
-  <Target Name="PostBuild" AfterTargets="Build">
-    <ItemGroup>
-      <OutputDLL Include="$(TargetPath)" />
-      <License Include="$(ProjectDir)LICENSE" Condition="Exists('$(ProjectDir)LICENSE')" />
-      <!--
-        The server DLL, so the zip ships both halves. The old glob pointed at
-        ../Server/bin/Release/Terkoiz.Skipper/, a path no project has ever written to,
-        so it silently matched nothing.
-      -->
-      <ServerComponents Include="$(ProjectDir)..\Terkoiz.Skipper.Server\bin\$(Configuration)\terkoiz-skipper-server.dll" />
-    </ItemGroup>
-
-    <!-- Copy to Tarkov plugin directory. The server half installs itself; see its csproj. -->
-    <Copy SourceFiles="@(OutputDLL);@(License)" DestinationFolder="$(TarkovDir)BepInEx\plugins\$(ProjectName)\" />
-
-    <!-- Create release ZIP, laid out exactly as it is meant to be unpacked over an install -->
-    <RemoveDir Directories="$(ProjectDir)release" />
-    <Copy SourceFiles="@(OutputDLL);@(License)" DestinationFolder="$(ProjectDir)release\$(ProjectName)\BepInEx\plugins\$(ProjectName)\" />
-    <Copy SourceFiles="@(ServerComponents)" DestinationFolder="$(ProjectDir)release\$(ProjectName)\SPT_Runtime\user\mods\$(ProjectName)\" />
-    <ZipDirectory SourceDirectory="$(ProjectDir)release\$(ProjectName)\" DestinationFile="$(ProjectDir)release\$(ProjectName).zip" />
-  </Target>
-
-  <!--
-    Rule 2-2: every Release build also drops a ready-to-ship archive in release/.
-    Skip with -p:SkipPackage=true.
-  -->
-  <Target Name="PackageRelease" AfterTargets="Build"
-          Condition="'$(Configuration)' == 'Release' AND '$(SkipPackage)' != 'true'">
-    <PropertyGroup>
-      <PackageStageDir>$(IntermediateOutputPath)package\</PackageStageDir>
-      <PackageZipDir>$(MSBuildThisFileDirectory)release\</PackageZipDir>
-      <PackageZipPath>$(PackageZipDir)$(AssemblyName)-$(Version).zip</PackageZipPath>
-    </PropertyGroup>
-    <ItemGroup>
-      <PackageFiles Include="$(OutputPath)**\*" Exclude="$(OutputPath)**\*.pdb;$(OutputPath)**\*.deps.json" />
-    </ItemGroup>
-    <RemoveDir Directories="$(PackageStageDir)" />
-    <Copy SourceFiles="@(PackageFiles)"
-          DestinationFiles="@(PackageFiles->'$(PackageStageDir)%(RecursiveDir)%(Filename)%(Extension)')" />
-    <MakeDir Directories="$(PackageZipDir)" />
-    <Delete Files="$(PackageZipPath)" />
-    <ZipDirectory SourceDirectory="$(PackageStageDir)" DestinationFile="$(PackageZipPath)" Overwrite="true" />
-    <Message Text="Packaged $(PackageZipPath)" Importance="high" />
-  </Target>
 
 </Project>

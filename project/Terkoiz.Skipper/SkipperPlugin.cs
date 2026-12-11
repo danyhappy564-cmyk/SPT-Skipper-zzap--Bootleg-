@@ -1,9 +1,11 @@
-﻿using BepInEx;
+using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using EFT.UI;
-using JetBrains.Annotations;
+using BepInEx.Unity.IL2CPP;
+using HarmonyLib;
 using UnityEngine;
+using KeyboardShortcut = BepInEx.Unity.IL2CPP.Configuration.KeyboardShortcut;
 
 namespace Terkoiz.Skipper
 {
@@ -18,12 +20,13 @@ namespace Terkoiz.Skipper
         Euros,
     }
 
-    [BepInPlugin("com.terkoiz.skipper", "Terkoiz.Skipper", "1.1.5")]
-    public class SkipperPlugin : BaseUnityPlugin
+    [BepInPlugin("com.terkoiz.skipper", "Terkoiz.Skipper", "2.0.0")]
+    [BepInDependency("com.sptushonka.core")]
+    public class SkipperPlugin : BasePlugin
     {
         internal const string SkipButtonName = "SkipButton";
 
-        internal new static ManualLogSource Logger { get; private set; }
+        internal static ManualLogSource Logger { get; private set; }
 
         private const string MainSectionName = "1. 기본";
         private const string CostSectionName = "2. 비용";
@@ -39,13 +42,13 @@ namespace Terkoiz.Skipper
         internal static ConfigEntry<int> MinCost;
         internal static ConfigEntry<int> MaxCost;
 
-        [UsedImplicitly]
-        internal void Start()
+        public override void Load()
         {
-            Logger = base.Logger;
+            Logger = Log;
             InitConfiguration();
 
-            new QuestObjectiveViewPatch().Enable();
+            new Harmony("com.terkoiz.skipper").PatchAll(typeof(QuestObjectiveViewPatch));
+            PluginRunner.Start(this, update: Update);
         }
 
         private void InitConfiguration()
@@ -130,8 +133,7 @@ namespace Terkoiz.Skipper
                     new AcceptableValueRange<int>(0, 50_000_000)));
         }
 
-        [UsedImplicitly]
-        internal void Update()
+        private static void Update()
         {
             if (!ModEnabled.Value || AlwaysDisplay.Value)
             {

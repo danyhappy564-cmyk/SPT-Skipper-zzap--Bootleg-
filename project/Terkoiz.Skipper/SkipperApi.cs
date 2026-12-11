@@ -1,18 +1,18 @@
 using System;
 using System.Globalization;
-using Newtonsoft.Json.Linq;
-using SPT.Common.Http;
+using System.Text.Json;
+using SPTushonka.Common.Http;
 
 namespace Terkoiz.Skipper
 {
     /// <summary>What the server said a skip costs, and whether it took the money.</summary>
     internal sealed class ChargeResult
     {
-        internal bool Ok;
-        internal int Charged;
-        internal int Balance;
-        internal string Symbol = string.Empty;
-        internal string Message = string.Empty;
+        public bool Ok { get; set; }
+        public int Charged { get; set; }
+        public int Balance { get; set; }
+        public string Symbol { get; set; } = string.Empty;
+        public string Message { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -61,16 +61,7 @@ namespace Terkoiz.Skipper
                     return null;
                 }
 
-                var json = JObject.Parse(raw);
-
-                return new ChargeResult
-                {
-                    Ok = json.Value<bool?>("Ok") ?? false,
-                    Charged = json.Value<int?>("Charged") ?? 0,
-                    Balance = json.Value<int?>("Balance") ?? 0,
-                    Symbol = json.Value<string>("Symbol") ?? string.Empty,
-                    Message = json.Value<string>("Message") ?? string.Empty,
-                };
+                return JsonSerializer.Deserialize<ChargeResult>(raw);
             }
             catch (Exception error)
             {

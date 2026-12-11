@@ -21,126 +21,68 @@
 
 ## Changelog
 
-The full changelog (1 entry) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-001.md`](changelog/CHANGELOG-001.md)). Per-release summaries: [Releases](../../releases).
+The full changelog (2 entries) is in the [`changelog/`](changelog/) folder, 10 per file (higher number = newer, latest: [`CHANGELOG-001.md`](changelog/CHANGELOG-001.md)). Per-release summaries: [Releases](../../releases).
 
-# Skipper (fork)
+# Skipper
 
-> **Original author · Original repository**
-> **Terkoiz** — https://dev.sp-tarkov.com/Terkoiz/Skipper
->
-> **License: MIT**
->
-> This is a **fork** of the original above. Upstream skips quest objectives for free;
-> this fork only adds **a cost for skipping**.
+Adds a **SKIP** button next to quest objectives so you can pay to finish an objective at once. It can also be made free.
 
-Use the SKIP button beside a quest objective to complete it instantly.
-Currently targets **SPT 4.1**.
+**Current target: SPT 5.0**
 
----
+Original: [Terkoiz/Skipper](https://dev.sp-tarkov.com/Terkoiz/Skipper) (MIT). The original skips for free, charging money was added in this fork.
 
-## What this fork adds
+## How to use
 
-**Skipping costs money.** Configure everything in F12 BepInEx Configuration Manager's
-`2. 비용` (Cost) section. F12 settings and in-game messages are in Korean.
+1. Open the **Tasks** tab of a trader and pick an active quest.
+2. Hold **Left Ctrl** and a SKIP button appears next to every unfinished objective.
+3. Press it and a window shows the cost and your balance. Confirm to pay and finish the objective.
 
-| Setting | What it does |
+If you cannot afford it, the mod tells you how much is needed and does nothing. The task list of the character screen has no button.
+
+The in-game windows and F12 entries are in Korean. The table below lists what each entry does.
+
+## Settings (F12)
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `1. 모드 사용` (enable) | on | The whole mod. Reopen the quest window after changing it |
+| `2. SKIP 버튼 항상 표시` (always show) | off | Shows the button without holding a key |
+| `3. 표시 단축키` (hotkey) | Left Ctrl | Shows the button while held |
+| `1. 무료로 스킵` (free) | off | No cost, everything below is ignored |
+| `2. 통화` (currency) | Roubles | Roubles / Dollars / Euros |
+| `3. 퀘스트 보상 기준으로 가격 산정` (price by reward) | off | Off: flat price. On: calculated from the quest rewards |
+| `4. 정액 요금` (flat price) | 50,000 | Price of one objective |
+| `5. 보상 대비 비율 (%)` (percent) | 20 | Share of the total reward you pay for skipping the whole quest |
+| `6. 최소 요금`, `7. 최대 요금` (min, max) | 0, 0 | Limits for reward based prices. Max 0 means no limit |
+
+### Reward based price
+
+```
+quest value (roubles) = XP × 100 + handbook price of the reward items
+price per objective   = quest value × percent ÷ number of objectives
+```
+
+With 20% and 6 objectives you pay about 3.3% each, and 20% for skipping everything. Dollars and euros are converted from the rouble price. Quests without a measurable reward use the flat price.
+
+## Install
+
+Extract `Terkoiz.Skipper-2.0.0.zip` into the SPT folder. Client and server belong together.
+
+| Part | Location |
 |---|---|
-| `1. 무료로 스킵` (Skip for free) | Free when enabled. Ignores all settings below and does not contact the server |
-| `2. 통화` (Currency) | Roubles / Dollars / Euros |
-| `3. 퀘스트 보상 기준으로 가격 산정` (Price based on quest rewards) | Off: fixed price. On: **automatically calculated from quest rewards** |
-| `4. 정액 요금` (Flat fee) | Fixed fee (0 ~ 50,000,000) |
-| `5. 보상 대비 비율 (%)` (Reward percentage) | In reward-based mode, percentage of the whole quest's rewards charged to skip the entire quest (0 ~ 500%) |
-| `6. 최소 요금` (Minimum fee) | Lower limit for reward-based fees |
-| `7. 최대 요금` (Maximum fee) | Upper limit for reward-based fees (0 = unlimited) |
+| Client | `BepInEx/plugins/Terkoiz.Skipper/terkoiz-skipper.dll` |
+| Server | `SPT_Runtime/user/mods/Terkoiz.Skipper/terkoiz-skipper-server.dll` |
 
-Only the options for `2. 통화` (Currency), Roubles/Dollars/Euros, are in English.
-These identifiers are sent directly to the server; translating them would break currency recognition.
-
-**The skip confirmation shows the cost first:**
-
-```
-이 퀘스트 목표를 즉시 완료 처리할까요?
-
-비용 45,000 ₽  ·  보유 2,310,000 ₽
-```
-
-With insufficient funds, skipping is **blocked** and the required amount is shown.
-
-### How reward-based pricing works
-
-Converts the actual successful-completion rewards into a monetary value:
-
-```
-퀘스트 가치(루블) = 경험치 × 100  +  보상 아이템의 핸드북 가격 합계
-목표 하나당 요금  = 퀘스트 가치 × (Reward price percent / 100) ÷ 목표 개수
-```
-
-Dividing by objective count is the key. The percentage applies to **the whole quest, not each objective**.
-At 20%, a six-objective quest costs about 3.3% per objective, totaling 20% for all skips.
-
-Calculations use roubles, then convert to the selected currency at the end, because handbook
-prices are rouble-only. Doing it the other way would charge rouble values as dollars,
-roughly 145 times too much.
-
-If there is no measurable value, such as reputation-only quests, uses the flat fee.
-
----
-
-## Installation
-
-**Install both components.** Extract the release zip into the SPT root to get both:
-
-| File | Location |
-|---|---|
-| `terkoiz-skipper.dll` | `BepInEx\plugins\Terkoiz.Skipper\` |
-| `terkoiz-skipper-server.dll` | `SPT_Runtime\user\mods\Terkoiz.Skipper\` |
-
-Without the server component, there is no handler for the plugin's `/skipper/charge` call.
-It **shows an explanation and blocks skipping** rather than silently allowing free skips,
-so an incomplete installation is visible. For free use, enable `Skip for free` in F12.
+Without the server part the mod shows a message and blocks skipping. For free skipping only, the server part is not needed.
 
 ## Build
 
 ```
-dotnet build project/Terkoiz.Skipper.sln
+dotnet build project/Terkoiz.Skipper.Server -c Release
 ```
 
-Paths use `TarkovDir`, default `E:\SPT 4.1\`, overridable with `-p:TarkovDir=...`.
-Both client/server projects share it. Builds copy both directly into the installation
-and create a distribution zip in `project/Terkoiz.Skipper/release/`.
+Builds the client as well and creates `release/Terkoiz.Skipper-<version>.zip`. No game install needed.
 
----
+## License
 
-## Why a server mod is needed
-
-The server must deduct inventory money. Deleting client-side stacks desynchronizes the
-server profile; the next stack move then fails with
-`Unable to merge stacks as destination item ... cannot be found`.
-
-SPT's `PaymentService` is not used because both entry points obtain currency
-**from a trader**, preventing dollar/euro settlement here. Instead, this walks the player's
-item stacks directly, an approach verified in SPT Casino.
-
-After money moves, the client sends a no-op item event (`SkipperSync`).
-SPT retains profile changes until the session's next item event, then includes them
-in that response, so this event is necessary to refresh visible stacks.
-
----
-
-## About Korean text
-
-All F12 names/descriptions and in-game confirmation/explanation dialogs are Korean.
-Only server-console logs remain English, fitting surrounding SPT server logs.
-
-The SKIP button still says `SKIP`. It is cloned from the trader screen's turn-in button,
-inheriting its font, so a missing Korean glyph could display as a square.
-The button text was therefore left unchanged.
-
-Source files containing Korean have a UTF-8 BOM. Without it, compilers on Korean Windows
-may read them as CP949 and corrupt strings.
-
-**F12 setting names changed**. If a previous version already created
-`BepInEx\config\com.terkoiz.skipper.cfg`, old English keys remain and new
-Korean settings start at defaults. Delete/recreate the config file, or
-set the values again in F12.
-
+Original by Terkoiz, MIT.

@@ -1,53 +1,63 @@
-﻿using System;
-using System.Linq;
-using System.Reflection;
-using SPT.Reflection.Patching;
-using EFT;
+using System;
 using EFT.Quests;
 using EFT.UI;
 using HarmonyLib;
-using JetBrains.Annotations;
 using UnityEngine;
 
 namespace Terkoiz.Skipper
 {
-    using Object=UnityEngine.Object;
+    using Object = UnityEngine.Object;
 
-    public class QuestObjectiveViewPatch : ModulePatch
+    [HarmonyPatch(typeof(QuestObjectiveView), nameof(QuestObjectiveView.Show))]
+    internal static class QuestObjectiveViewPatch
     {
-        private static Type _underlyingQuestControllerType;
         internal static GameObject LastSeenObjectivesBlock;
-        
-        
-        protected override MethodBase GetTargetMethod()
+
+        [HarmonyPostfix]
+        private static void Postfix(QuestController questController, Condition condition, Quest quest, QuestObjectiveView __instance)
         {
-            return AccessTools.Method(typeof(QuestObjectiveView), nameof(QuestObjectiveView.Show));
+            try
+            {
+                AddButton(questController, condition, quest, __instance);
+            }
+            catch (Exception error)
+            {
+                SkipperPlugin.Logger.LogError($"Could not add the SKIP button: {error}");
+            }
         }
 
-        [PatchPostfix]
-        private static void PatchPostfix([CanBeNull]DefaultUIButton ____handoverButton, QuestController questController, Condition condition, Quest quest, QuestObjectiveView __instance)
+        private static void AddButton(QuestController questController, Condition condition, Quest quest, QuestObjectiveView view)
         {
             if (!SkipperPlugin.ModEnabled.Value)
                 return;
 
             // The handover button is usually only missing in the non-trader task view screens, where we don't want to allow skipping either way
-            if (____handoverButton == null)
+            var handoverButton = view._handoverButton;
+            if (handoverButton == null)
                 return;
 
-            if (_underlyingQuestControllerType == null)
-                ResolveQuestControllerClass();
+            LastSeenObjectivesBlock = view.transform.parent.gameObject;
 
-            LastSeenObjectivesBlock = __instance.transform.parent.gameObject;
+            // A view shown again keeps its children, so drop the button made for the objective it showed before.
+            var parent = handoverButton.transform.parent;
+            for (var i = parent.childCount - 1; i >= 0; i--)
+            {
+                var old = parent.GetChild(i).gameObject;
+                if (old.name != SkipperPlugin.SkipButtonName) continue;
 
-            var skipButton = Object.Instantiate(____handoverButton, ____handoverButton.transform.parent.transform);
+                old.SetActive(false);
+                Object.Destroy(old);
+            }
+
+            var skipButton = Object.Instantiate(handoverButton, parent);
 
             skipButton.SetRawText("SKIP", 22);
             skipButton.gameObject.name = SkipperPlugin.SkipButtonName;
             skipButton.gameObject.GetComponent<UnityEngine.UI.LayoutElement>().minWidth = 100f;
             skipButton.gameObject.SetActive(SkipperPlugin.AlwaysDisplay.Value && !quest.IsConditionDone(condition));
-            
+
             skipButton.OnClick.RemoveAllListeners();
-            skipButton.OnClick.AddListener(() => BeginSkip(skipButton, questController, quest, condition));
+            skipButton.OnClick.AddListener((Action)(() => BeginSkip(skipButton, questController, quest, condition)));
         }
 
 
@@ -71,7 +81,7 @@ namespace Terkoiz.Skipper
                 return;
             }
 
-            var quote = SkipperApi.Quote(QuestIdentity.Of(quest));
+            var quote = SkipperApi.Quote(quest.Id);
 
             if (quote == null)
             {
@@ -97,10 +107,18 @@ namespace Terkoiz.Skipper
                 + $"비용 {quote.Charged:N0} {quote.Symbol}  ·  보유 {quote.Balance:N0} {quote.Symbol}",
                 () =>
                 {
+                    // Nothing left to skip (handed in while the window sat open): do not charge for it.
+                    if (quest.IsConditionDone(condition))
+                    {
+                        if (skipButton != null) skipButton.gameObject.SetActive(false);
+
+                        return;
+                    }
+
                     // Priced again at the moment of payment rather than trusting the
                     // quote: the player may have spent the money in another window
                     // while the confirmation sat open.
-                    var charge = SkipperApi.Charge(QuestIdentity.Of(quest));
+                    var charge = SkipperApi.Charge(quest.Id);
 
                     if (charge == null)
                     {
@@ -128,27 +146,22 @@ namespace Terkoiz.Skipper
         }
 
 
-        /// <summary>
-        /// A one-button message.
-        ///
-        /// Deliberately built out of ShowMessageWindow, the same call the original Skip
-        /// confirmation used, rather than a warning-specific overload: this is the only
-        /// ItemUiContext member this mod has ever proven exists, and a wrong guess here
-        /// would throw inside a button handler and read as a dead button.
-        /// </summary>
-        private static void Notify(string description) =>
-            ItemUiContext.Instance.ShowMessageWindow(
-                description: description,
-                acceptAction: () => { },
-                cancelAction: () => { },
-                caption: "Skipper");
+        /// <summary>A one-button message.</summary>
+        private static void Notify(string description) => Show(description, () => { }, "Skipper");
 
-        private static void Confirm(string description, Action onAccept) =>
+        private static void Confirm(string description, Action onAccept) => Show(description, onAccept, "확인");
+
+        private static void Show(string description, Action onAccept, string caption) =>
             ItemUiContext.Instance.ShowMessageWindow(
-                description: description,
-                acceptAction: () => onAccept(),
-                cancelAction: () => { },
-                caption: "확인");
+                description,
+                acceptAction: (Action)(() =>
+                {
+                    // An exception must not escape into the game's button handler.
+                    try { onAccept(); }
+                    catch (Exception error) { SkipperPlugin.Logger.LogError($"Skip failed: {error}"); }
+                }),
+                cancelAction: (Action)(() => { }),
+                caption: caption);
 
         /// <summary>
         /// The original skip, unchanged. Kept separate so the paid and free paths run
@@ -156,68 +169,20 @@ namespace Terkoiz.Skipper
         /// </summary>
         private static void DoSkip(DefaultUIButton skipButton, QuestController questController, Quest quest, Condition condition)
         {
-            if (quest.IsConditionDone(condition))
+            if (!quest.IsConditionDone(condition))
             {
-                skipButton.gameObject.SetActive(false);
-                return;
+                var goal = (double)condition.value;
+
+                SkipperPlugin.Logger.LogDebug($"Setting condition {condition.id} value to {goal}");
+
+                // This line will force any condition checker to pass, as the 'condition.value' field contains the "goal" of any quest condition
+                quest.ProgressCheckers[condition].SetCurrentValueGetter((Func<ConditionProgressChecker, double>)(_ => goal));
+
+                questController.ConditionsConnectorsManager.SetConditionCurrentValue(questController.Profile, quest, condition, goal, true);
             }
 
-            SkipperPlugin.Logger.LogDebug($"Setting condition {condition.id} value to {condition.value}");
-
-            // This line will force any condition checker to pass, as the 'condition.value' field contains the "goal" of any quest condition
-            quest.ProgressCheckers[condition].SetCurrentValueGetter(_ => condition.value);
-
-            SetConditionCurrentValue(questController, quest, condition);
-
-            skipButton.gameObject.SetActive(false);
-        }
-
-        private static void ResolveQuestControllerClass()
-        {
-            _underlyingQuestControllerType = AccessTools.GetTypesFromAssembly(typeof(AbstractGame).Assembly)
-                .SingleOrDefault(t =>
-                    t.GetEvent(
-                    "OnConditionQuestTimeExpired",
-                    BindingFlags.DeclaredOnly |
-                    BindingFlags.Public |
-                    BindingFlags.Instance
-                    ) != null
-                );
-
-            if (_underlyingQuestControllerType == null)
-            {
-                SkipperPlugin.Logger.LogError("Failed to locate ConditionsConnectorsManagerClient");
-                return;
-            }
-
-            SkipperPlugin.Logger.LogDebug($"Resolved underlying quest controller type to {_underlyingQuestControllerType.FullName}");
-        }
-        
-        private static void SetConditionCurrentValue(QuestController questController, Quest quest, Condition condition)
-        {
-            var conditionControllerField = questController.GetType()
-                .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
-                .SingleOrDefault(field =>
-                    field.FieldType.IsGenericType &&
-                    field.FieldType.GetGenericTypeDefinition() == _underlyingQuestControllerType
-                );
-
-            if (conditionControllerField == null)
-            {
-                SkipperPlugin.Logger.LogError($"Failed to locate {_underlyingQuestControllerType.Name} field on {questController.GetType().Name}");
-                return;
-            }
-
-            var conditionController = conditionControllerField.GetValue(questController);
-            AccessTools.Method(conditionController.GetType(), "SetConditionCurrentValue")?.Invoke(
-            conditionController,
-            [
-                quest,
-                EQuestStatus.AvailableForFinish,
-                condition,
-                condition.value,
-                true
-            ]);
+            // Completing the objective can rebuild the list, and the button with it.
+            if (skipButton != null) skipButton.gameObject.SetActive(false);
         }
     }
 }
