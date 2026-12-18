@@ -47,7 +47,7 @@ namespace Terkoiz.Skipper
             Logger = Log;
             InitConfiguration();
 
-            new Harmony("com.terkoiz.skipper").PatchAll(typeof(QuestObjectiveViewPatch));
+            new QuestObjectiveViewPatch().Enable();
             PluginRunner.Start(this, update: Update);
         }
 

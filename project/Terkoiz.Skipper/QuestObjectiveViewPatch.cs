@@ -8,12 +8,15 @@ namespace Terkoiz.Skipper
 {
     using Object = UnityEngine.Object;
 
-    [HarmonyPatch(typeof(QuestObjectiveView), nameof(QuestObjectiveView.Show))]
-    internal static class QuestObjectiveViewPatch
+    // SPT 5.0: Harmony patches must go through ModulePatch (mods that patch with [HarmonyPatch]/PatchAll get disabled, SPT0014)
+    internal class QuestObjectiveViewPatch : ModulePatch
     {
         internal static GameObject LastSeenObjectivesBlock;
 
-        [HarmonyPostfix]
+        protected override System.Reflection.MethodBase GetTargetMethod() =>
+            AccessTools.Method(typeof(QuestObjectiveView), nameof(QuestObjectiveView.Show));
+
+        [PatchPostfix]
         private static void Postfix(QuestController questController, Condition condition, Quest quest, QuestObjectiveView __instance)
         {
             try
