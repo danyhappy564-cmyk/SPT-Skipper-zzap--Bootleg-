@@ -29,6 +29,8 @@ Adds a **SKIP** button next to quest objectives so you can pay to finish an obje
 
 **Current target: SPT 5.0**
 
+On SPT 4.1, use the [previous release (1.0.0)](https://github.com/danyhappy564-cmyk/SPT-Skipper-zzap--Bootleg-/releases/tag/1.0.0). Its source is on the [`4.1` branch](https://github.com/danyhappy564-cmyk/SPT-Skipper-zzap--Bootleg-/tree/refs/heads/4.1).
+
 Original: [Terkoiz/Skipper](https://dev.sp-tarkov.com/Terkoiz/Skipper) (MIT). The original skips for free, charging money was added in this fork.
 
 ## How to use
